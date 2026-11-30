@@ -62,7 +62,7 @@ export default function Pay() {
             ))}
           </svg>
           <Image
-            src="/pay/avatar.png"
+            src="/apple-touch-icon.png"
             alt=""
             width={54}
             height={54}
