@@ -8,6 +8,7 @@ import { ArrowUp, ChevronLeft } from "./icons";
 import { ask } from "@/lib/ask";
 import { applyLiquidGlass } from "@/lib/liquid-glass";
 import { createMessage, loadThread, saveThread, type ThreadMessage } from "@/lib/thread";
+import { useHydrated } from "@/lib/use-hydrated";
 
 const SPRING = { type: "spring", duration: 0.35, bounce: 0 } as const;
 const FRESH_WINDOW_MS = 3000; // messages this recent (or newer) animate in; older history just appears
@@ -53,19 +54,22 @@ export default function Thread({ id }: { id: string }) {
   const root = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const openedAt = useRef(Date.now());
+  const [openedAt] = useState(() => Date.now());
   const glassCleanups = useRef<(() => void)[]>([]);
   const [messages, setMessages] = useState<ThreadMessage[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedId, setLoadedId] = useState<string | null>(null);
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState("");
   // The visual viewport shrinks when a phone keyboard opens; sizing to it keeps the composer above the keys.
   const [viewport, setViewport] = useState<{ height: number; top: number } | null>(null);
 
-  useEffect(() => {
+  // History lives in localStorage, so it is read once the browser has taken over from the server render.
+  const hydrated = useHydrated();
+  if (hydrated && loadedId !== id) {
+    setLoadedId(id);
     setMessages(loadThread(id));
-    setLoaded(true);
-  }, [id]);
+  }
+  const loaded = loadedId === id;
 
   useEffect(() => {
     if (loaded) saveThread(id, messages);
@@ -164,7 +168,7 @@ export default function Thread({ id }: { id: string }) {
                 key={message.id}
                 className={`flex flex-col ${message.role === "user" ? "items-end" : "items-start"} ${startsGroup ? "mt-3 first:mt-0" : "mt-0.5"}`}
               >
-                <Bubble message={message} tail={endsGroup} fresh={message.at > openedAt.current - FRESH_WINDOW_MS} />
+                <Bubble message={message} tail={endsGroup} fresh={message.at > openedAt - FRESH_WINDOW_MS} />
                 {message === last && message.role === "user" && (
                   <p className="pt-1 pr-1 text-[11px] leading-none font-medium text-muted">Delivered</p>
                 )}

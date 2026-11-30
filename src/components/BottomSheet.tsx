@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence, animate, useMotionValue, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight } from "./icons";
 import imageSizes from "@/lib/image-sizes.json";
+import { useHydrated } from "@/lib/use-hydrated";
 import type { Project } from "@/lib/projects";
 
 // Resting offset of a drag that keeps decelerating (UIScrollView-style exponential decay).
@@ -64,8 +65,8 @@ const root = () => document.documentElement;
 
 export default function BottomSheet({ project, origin = null, onClose }: BottomSheetProps) {
   const reduceMotion = useReducedMotion();
-  const [mounted, setMounted] = useState(false);
-  const exitMode = useRef<ExitMode>("origin");
+  const mounted = useHydrated();
+  const [exitMode, setExitMode] = useState<ExitMode>("origin");
   const galleryRef = useRef<HTMLDivElement>(null);
   const [isDraggingGallery, setIsDraggingGallery] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -74,8 +75,6 @@ export default function BottomSheet({ project, origin = null, onClose }: BottomS
   // 0 = sheet closed, 1 = fully open. Drives the scrim and how far the page recedes,
   // so both follow the finger during a drag instead of only reacting when it ends.
   const progress = useMotionValue(0);
-
-  useEffect(() => setMounted(true), []);
 
   useEffect(() => progress.on("change", (v) => root().style.setProperty("--push", v.toFixed(4))), [progress]);
 
@@ -99,15 +98,23 @@ export default function BottomSheet({ project, origin = null, onClose }: BottomS
   };
 
   const dismiss = (mode: ExitMode) => {
-    exitMode.current = mode;
+    setExitMode(mode);
     onClose();
   };
+
+  // A newly opened project starts collapsed. Adjusted during render, so it never paints stale.
+  const [shownProject, setShownProject] = useState(project);
+  if (project !== shownProject) {
+    setShownProject(project);
+    if (project) {
+      setExitMode("origin");
+      setIsExpanded(false);
+    }
+  }
 
   useEffect(() => {
     if (!project) return;
 
-    exitMode.current = "origin";
-    setIsExpanded(false);
     const originalOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
@@ -192,7 +199,7 @@ export default function BottomSheet({ project, origin = null, onClose }: BottomS
     : undefined;
 
   return createPortal(
-    <AnimatePresence custom={exitMode.current} onExitComplete={clearPush}>
+    <AnimatePresence custom={exitMode} onExitComplete={clearPush}>
       {project && (
         <div className="fixed inset-0 z-50 flex items-end justify-center">
           <motion.div
@@ -202,7 +209,7 @@ export default function BottomSheet({ project, origin = null, onClose }: BottomS
           />
 
           <motion.div
-            custom={exitMode.current}
+            custom={exitMode}
             initial={fromCard ? { opacity: 0, scale: ORIGIN_SCALE, height: "92dvh" } : { y: "100%", height: "92dvh" }}
             animate={{
               y: 0,

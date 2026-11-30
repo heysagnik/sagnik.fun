@@ -7,9 +7,9 @@ import Contact from "@/components/Contact";
 import Dock from "@/components/Dock";
 
 export default function Shell({ children }: { children: ReactNode }) {
-  // A thread and the resume viewer are full-screen pages of their own, so the page chrome steps aside.
+  // Threads and the pay screen are full-screen pages of their own, so the page chrome steps aside.
   const pathname = usePathname();
-  const standalone = pathname?.startsWith("/thread/") || pathname?.startsWith("/resume");
+  const standalone = pathname?.startsWith("/thread/") || pathname === "/pay";
 
   if (standalone) return <MotionConfig reducedMotion="user">{children}</MotionConfig>;
 
